@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Databases
+vault.db
+*.db-journal
+
+# Backup and exported data files
+vault_backup*.json
+*.backup
+
+# Operating System Files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# IDE and Project Settings
+.idea/
+.vscode/
+.gemini/
+.project
+.pydevproject
+.settings/
+*.suo
+*.user
+*.sln
+*.pdb

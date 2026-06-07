@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureVault - Premium Credential Manager</title>
+    <!-- Google Fonts: Inter and Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Background Gradients -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <!-- Notification Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 1. Initialization / Setup Layer -->
+    <div id="setup-screen" class="auth-overlay hidden">
+        <div class="auth-card glassmorphism animate-fade-in">
+            <div class="auth-header">
+                <div class="logo-icon">🛡️</div>
+                <h1 class="auth-title">Initialize SecureVault</h1>
+                <p class="auth-subtitle">Set up your Master Password to secure your database. This password is used to derive your AES-256 encryption key and is never stored.</p>
+            </div>
+            <form id="setup-form" class="auth-form" onsubmit="handleSetup(event)">
+                <div class="input-group">
+                    <label for="setup-pwd">Master Password</label>
+                    <div class="password-input-wrapper">
+                        <input type="password" id="setup-pwd" placeholder="Enter strong master password" required oninput="evaluateSetupPassword(this.value)">
+                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('setup-pwd')">👁️</button>
+                    </div>
+                </div>
+                
+                <!-- Live Password Strength Meter -->
+                <div class="strength-meter-container">
+                    <div class="strength-bar-bg">
+                        <div id="setup-strength-bar" class="strength-bar"></div>
+                    </div>
+                    <div class="strength-text-row">
+                        <span>Strength: <strong id="setup-strength-label">None</strong></span>
+                        <span id="setup-entropy-label">0 bits</span>
+                    </div>
+                    <p id="setup-strength-tips" class="strength-tips"></p>
+                </div>
+
+                <div class="input-group">
+                    <label for="setup-pwd-confirm">Confirm Master Password</label>
+                    <div class="password-input-wrapper">
+                        <input type="password" id="setup-pwd-confirm" placeholder="Confirm your password" required>
+                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('setup-pwd-confirm')">👁️</button>
+                    </div>
+                </div>
+
+                <button type="submit" id="setup-submit-btn" class="btn btn-primary btn-block">
+                    <span class="btn-text">Create Secure Vault</span>
+                    <div class="spinner hidden" id="setup-spinner"></div>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Login / Authentication Layer -->
+    <div id="login-screen" class="auth-overlay hidden">
+        <div class="auth-card glassmorphism animate-fade-in">
+            <div class="auth-header">
+                <div class="logo-icon">🔒</div>
+                <h1 class="auth-title">Vault Locked</h1>
+                <p class="auth-subtitle">Enter your master credentials to decrypt your vault data.</p>
+            </div>
+            <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+                <div class="input-group">
+                    <label for="login-pwd">Master Password</label>
+                    <div class="password-input-wrapper">
+                        <input type="password" id="login-pwd" placeholder="Enter Master Password" required>
+                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('login-pwd')">👁️</button>
+                    </div>
+                </div>
+
+                <!-- 2FA Code Input (collapsible, shown if needed) -->
+                <div id="login-totp-container" class="input-group hidden animate-slide-down">
+                    <label for="login-totp">2FA Verification Code</label>
+                    <input type="text" id="login-totp" placeholder="Enter 6-digit TOTP code" pattern="[0-9]{6}" inputmode="numeric">
+                    <p class="input-tip">TOTP 2FA is active. Enter the code from your authenticator app.</p>
+                </div>
+
+                <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
+                    <span class="btn-text">Decrypt & Unlock</span>
+                    <div class="spinner hidden" id="login-spinner"></div>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Main Dashboard Layout (Shown when unlocked) -->
+    <div id="dashboard-layout" class="dashboard-wrapper hidden">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar glassmorphism">
+            <div class="sidebar-brand">
+                <div class="brand-logo">🛡️</div>
+                <div class="brand-name">SecureVault</div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <button class="nav-item active" onclick="switchTab('credentials')" id="nav-credentials">
+                    <span class="nav-icon">🔑</span>
+                    <span class="nav-label">Credentials</span>
+                </button>
+                <button class="nav-item" onclick="switchTab('generator')" id="nav-generator">
+                    <span class="nav-icon">⚡</span>
+                    <span class="nav-label">Generator</span>
+                </button>
+                <button class="nav-item" onclick="switchTab('backup')" id="nav-backup">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-label">Import / Export</span>
+                </button>
+                <button class="nav-item" onclick="switchTab('audit')" id="nav-audit">
+                    <span class="nav-icon">📜</span>
+                    <span class="nav-label">Audit Logs</span>
+                </button>
+                <button class="nav-item" onclick="switchTab('settings')" id="nav-settings">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-label">Settings</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="btn btn-outline btn-block" onclick="handleLock()">
+                    <span>🔒 Lock Vault</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Content Area -->
+        <main class="main-content">
+            
+            <!-- Header Bar -->
+            <header class="content-header glassmorphism">
+                <div class="header-left">
+                    <h2 id="view-title">Vault Credentials</h2>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicator unlocked">
+                        <span class="pulse-dot"></span>
+                        <span class="status-text">Unlocked</span>
+                    </div>
+                    <div class="timeout-counter" title="Auto-locks after inactivity timeout">
+                        Auto-lock in: <span id="auto-lock-timer">05:00</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- TAB 1: Credentials Management View -->
+            <div id="tab-credentials" class="tab-panel active-panel">
+                
+                <!-- Search & Filters Toolbar -->
+                <div class="toolbar-row">
+                    <div class="search-input-wrapper">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="credential-search" placeholder="Search service, username, tags or notes..." oninput="fetchCredentials()">
+                    </div>
+                    <button class="btn btn-primary" onclick="openAddCredentialModal()">
+                        <span>➕ Add Credential</span>
+                    </button>
+                </div>
+
+                <!-- Credential Summary Statistics -->
+                <div class="metrics-grid">
+                    <div class="metric-card glassmorphism">
+                        <div class="metric-icon blue">🔑</div>
+                        <div class="metric-info">
+                            <span class="metric-label">Total Credentials</span>
+                            <h3 class="metric-value" id="stat-total">0</h3>
+                        </div>
+                    </div>
+                    <div class="metric-card glassmorphism">
+                        <div class="metric-icon red">⚠️</div>
+                        <div class="metric-info">
+                            <span class="metric-label">Breached/Leaked</span>
+                            <h3 class="metric-value" id="stat-breached">0</h3>
+                        </div>
+                    </div>
+                    <div class="metric-card glassmorphism">
+                        <div class="metric-icon yellow">⚡</div>
+                        <div class="metric-info">
+                            <span class="metric-label">Weak Passwords</span>
+                            <h3 class="metric-value" id="stat-weak">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Credentials View -->
+                <div class="credentials-section">
+                    <div id="credentials-list" class="credentials-grid">
+                        <!-- Filled Dynamically -->
+                        <div class="empty-state">
+                            <p>Loading credentials...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Password Generator View -->
+            <div id="tab-generator" class="tab-panel">
+                <div class="card glassmorphism max-width-card">
+                    <h3 class="card-title">Secure Password Generator</h3>
+                    <p class="card-subtitle">Create cryptographically secure, randomized passwords locally on your device.</p>
+                    
+                    <div class="generator-output-container">
+                        <div id="generator-result" class="generator-output-text">••••••••••••••••</div>
+                        <button class="btn btn-icon" title="Copy Password" onclick="copyGeneratedPassword()">
+                            <span>📋 Copy</span>
+                        </button>
+                    </div>
+
+                    <div class="generator-stats-row">
+                        <div class="stat-badge">Strength: <span id="gen-strength" class="text-green">Strong</span></div>
+                        <div class="stat-badge">Entropy: <span id="gen-entropy">96 bits</span></div>
+                    </div>
+
+                    <div class="settings-form">
+                        <div class="input-group">
+                            <div class="label-row">
+                                <label for="gen-length">Password Length</label>
+                                <span id="gen-length-val" class="slider-val">16</span>
+                            </div>
+                            <input type="range" id="gen-length" min="8" max="64" value="16" oninput="updateSliderValue(this.value); triggerPasswordGeneration();">
+                        </div>
+
+                        <div class="checkbox-grid">
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="gen-upper" checked onchange="triggerPasswordGeneration()">
+                                <span class="checkmark"></span>
+                                Include Uppercase letters (A-Z)
+                            </label>
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="gen-digits" checked onchange="triggerPasswordGeneration()">
+                                <span class="checkmark"></span>
+                                Include Numbers (0-9)
+                            </label>
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="gen-special" checked onchange="triggerPasswordGeneration()">
+                                <span class="checkmark"></span>
+                                Include Special Characters (!@#$...)
+                            </label>
+                        </div>
+
+                        <button class="btn btn-primary" onclick="triggerPasswordGeneration()">
+                            <span>⚡ Generate New Password</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: Import & Export View -->
+            <div id="tab-backup" class="tab-panel">
+                <div class="grid-2-col">
+                    <!-- Export Card -->
+                    <div class="card glassmorphism">
+                        <h3 class="card-title">Export Credentials</h3>
+                        <p class="card-subtitle">Export your vault credentials as a backup file. You can choose to write it in plaintext or encrypt the file with a security passphrase.</p>
+                        
+                        <div class="form-section">
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="export-encrypt" checked onchange="toggleExportPassphrase(this.checked)">
+                                <span class="checkmark"></span>
+                                Encrypt export file (Highly Recommended)
+                            </label>
+
+                            <div id="export-passphrase-group" class="input-group">
+                                <label for="export-passphrase">Backup Passphrase</label>
+                                <input type="password" id="export-passphrase" placeholder="Enter passphrase to lock backup file">
+                                <p class="input-tip">This passphrase will be required to decrypt this backup if you import it later.</p>
+                            </div>
+
+                            <button class="btn btn-primary" onclick="handleExport()">
+                                <span>📥 Export JSON Vault</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Import Card -->
+                    <div class="card glassmorphism">
+                        <h3 class="card-title">Import Credentials</h3>
+                        <p class="card-subtitle">Import logins from standard CSV files generated by Bitwarden, LastPass, or generic password manager tables.</p>
+                        
+                        <div class="form-section">
+                            <div class="file-drop-area" id="csv-drop-area">
+                                <div class="file-icon">📄</div>
+                                <span class="drop-text">Drag & drop your CSV file here or click to browse</span>
+                                <input type="file" id="csv-file-input" accept=".csv" onchange="handleCSVFileSelected(this)">
+                            </div>
+                            <div id="selected-file-name" class="selected-file hidden"></div>
+
+                            <button class="btn btn-success btn-block" id="import-btn" disabled onclick="handleImportCSV()">
+                                <span>📤 Import Credentials</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: Audit Logs View -->
+            <div id="tab-audit" class="tab-panel">
+                <div class="card glassmorphism full-width">
+                    <div class="card-header-row">
+                        <div>
+                            <h3 class="card-title">Vault Security Audit Logs</h3>
+                            <p class="card-subtitle">Review historical operations and authorization events executed within SecureVault.</p>
+                        </div>
+                        <button class="btn btn-outline" onclick="fetchAuditLogs()">
+                            <span>🔄 Refresh Logs</span>
+                        </button>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Action</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-logs-table-body">
+                                <tr>
+                                    <td colspan="3" class="text-center">No logs loaded.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: Settings View -->
+            <div id="tab-settings" class="tab-panel">
+                <div class="settings-grid">
+                    
+                    <!-- 2FA Settings Card -->
+                    <div class="card glassmorphism">
+                        <h3 class="card-title">Two-Factor Authentication (2FA)</h3>
+                        <p class="card-subtitle">Add an extra layer of security to your database by requiring a 6-digit TOTP code from your mobile authenticator app at login.</p>
+                        
+                        <div id="tfa-disabled-status" class="tfa-status-block hidden">
+                            <div class="badge badge-red">Disabled</div>
+                            <p class="tfa-desc">You are currently relying only on your Master Password for authentication.</p>
+                            <button class="btn btn-primary" onclick="initiate2FASetup()">
+                                <span>Configure TOTP 2FA</span>
+                            </button>
+                        </div>
+
+                        <div id="tfa-enabled-status" class="tfa-status-block hidden">
+                            <div class="badge badge-green">Enabled</div>
+                            <p class="tfa-desc">TOTP 2FA is active. To disable it, enter your master password below.</p>
+                            <div class="input-group">
+                                <label for="tfa-disable-pwd">Master Password</label>
+                                <input type="password" id="tfa-disable-pwd" placeholder="Enter master password to disable 2FA">
+                            </div>
+                            <button class="btn btn-danger" onclick="disable2FA()">
+                                <span>Disable 2FA</span>
+                            </button>
+                        </div>
+
+                        <!-- 2FA Config steps modal/card (hidden by default) -->
+                        <div id="tfa-setup-section" class="tfa-setup-section hidden animate-fade-in">
+                            <h4 class="setup-heading">Setup Instructions</h4>
+                            <ol class="setup-list">
+                                <li>Scan the QR code or enter the secret key manually into Google Authenticator, Bitwarden, or Authy:</li>
+                            </ol>
+                            
+                            <div class="qrcode-container">
+                                <img id="tfa-qrcode-img" src="" alt="Scan this code with your Authenticator App">
+                            </div>
+                            
+                            <div class="secret-text-row">
+                                <span class="secret-label">Secret Key:</span>
+                                <code id="tfa-secret-key">----------------</code>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="tfa-verification-code">Verification Code</label>
+                                <input type="text" id="tfa-verification-code" placeholder="Enter 6-digit code to verify" pattern="[0-9]{6}">
+                            </div>
+
+                            <div class="button-row-gap">
+                                <button class="btn btn-outline" onclick="cancel2FASetup()">Cancel</button>
+                                <button class="btn btn-success" onclick="verifyAndEnable2FA()">Verify & Enable</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Change Password Card -->
+                    <div class="card glassmorphism">
+                        <h3 class="card-title">Change Master Password</h3>
+                        <p class="card-subtitle">Change your master password. All vault database entries will be decrypted and re-encrypted with your new key derived from the new password.</p>
+                        
+                        <form id="change-pwd-form" onsubmit="handleChangePassword(event)">
+                            <div class="input-group">
+                                <label for="chg-old-pwd">Current Master Password</label>
+                                <input type="password" id="chg-old-pwd" placeholder="Enter current master password" required>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="chg-new-pwd">New Master Password</label>
+                                <input type="password" id="chg-new-pwd" placeholder="Enter new master password" required oninput="evaluateNewPassword(this.value)">
+                                
+                                <div class="strength-meter-container">
+                                    <div class="strength-bar-bg">
+                                        <div id="chg-strength-bar" class="strength-bar"></div>
+                                    </div>
+                                    <div class="strength-text-row">
+                                        <span>Strength: <strong id="chg-strength-label">None</strong></span>
+                                        <span id="chg-entropy-label">0 bits</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="chg-new-pwd-confirm">Confirm New Password</label>
+                                <input type="password" id="chg-new-pwd-confirm" placeholder="Confirm new password" required>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">
+                                <span>Change Master Password</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Inactivity Timeout Card -->
+                    <div class="card glassmorphism">
+                        <h3 class="card-title">Inactivity Timeout</h3>
+                        <p class="card-subtitle">Set the inactivity period before the local web interface locks itself automatically. Set to 0 to disable auto-lock.</p>
+                        
+                        <div class="settings-form-row">
+                            <div class="input-group flex-1">
+                                <label for="settings-timeout">Timeout (in minutes)</label>
+                                <input type="number" id="settings-timeout" min="0" placeholder="e.g. 5">
+                            </div>
+                            <button class="btn btn-primary self-end" onclick="updateTimeout()">
+                                <span>Save Timeout</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 4. CREDENTIAL FORM MODAL (Add / Edit) -->
+    <div id="credential-modal" class="modal-overlay hidden">
+        <div class="modal-card glassmorphism animate-scale-up">
+            <div class="modal-header">
+                <h3 id="modal-title" class="modal-title">Add Credential</h3>
+                <button class="close-btn" onclick="closeCredentialModal()">×</button>
+            </div>
+            
+            <form id="credential-form" onsubmit="handleCredentialSubmit(event)">
+                <input type="hidden" id="cred-id">
+                
+                <div class="input-group">
+                    <label for="cred-service">Service Name / Website</label>
+                    <input type="text" id="cred-service" placeholder="e.g. Google, GitHub" required>
+                </div>
+
+                <div class="input-group">
+                    <label for="cred-username">Username or Email</label>
+                    <input type="text" id="cred-username" placeholder="e.g. username@example.com">
+                </div>
+
+                <div class="input-group">
+                    <label for="cred-password">Password</label>
+                    <div class="password-input-wrapper-row">
+                        <div class="password-input-wrapper flex-1">
+                            <input type="password" id="cred-password" placeholder="Enter secure password" required>
+                            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('cred-password')">👁️</button>
+                        </div>
+                        <button type="button" class="btn btn-outline" onclick="fillWithGeneratedPassword()" title="Generate Password">⚡ Auto-Gen</button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="cred-tags">Tags (comma separated)</label>
+                    <input type="text" id="cred-tags" placeholder="e.g. Work, Personal, Social">
+                </div>
+
+                <div class="input-group">
+                    <label for="cred-notes">Notes</label>
+                    <textarea id="cred-notes" rows="4" placeholder="Additional details, backup codes, security questions..."></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeCredentialModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <span id="modal-submit-text">Save Credential</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. CREDENTIAL DETAILS VIEW MODAL -->
+    <div id="view-details-modal" class="modal-overlay hidden">
+        <div class="modal-card glassmorphism animate-scale-up">
+            <div class="modal-header">
+                <h3 id="detail-title" class="modal-title">Service Details</h3>
+                <button class="close-btn" onclick="closeViewDetailsModal()">×</button>
+            </div>
+            
+            <div class="detail-body">
+                <div class="detail-row">
+                    <span class="detail-label">Service</span>
+                    <div class="detail-val text-large bold" id="detail-val-service">-</div>
+                </div>
+                
+                <div class="detail-row">
+                    <span class="detail-label">Username / Email</span>
+                    <div class="detail-val copy-wrapper">
+                        <span id="detail-val-username">-</span>
+                        <button class="btn-copy-small" onclick="copyDetailText('detail-val-username', 'Username')">📋 Copy</button>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <span class="detail-label">Password</span>
+                    <div class="detail-val copy-wrapper">
+                        <div class="password-mask-row">
+                            <span id="detail-val-password" class="obscured-password">••••••••••••••••</span>
+                            <button class="btn-show-small" id="detail-pwd-show-btn" onclick="toggleDetailPassword()">Show</button>
+                        </div>
+                        <button class="btn-copy-small" onclick="copyDetailText('detail-val-password-raw', 'Password')">📋 Copy</button>
+                        <input type="hidden" id="detail-val-password-raw">
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <span class="detail-label">Password Audits</span>
+                    <div class="audit-row-options">
+                        <button class="btn btn-outline btn-sm" id="detail-btn-breach" onclick="runBreachCheckOnDetailPassword()">🔍 HIBP Breach Check</button>
+                        <div id="detail-val-breach-status" class="breach-status-label"></div>
+                    </div>
+                    <div class="strength-detail-grid">
+                        <div class="badge-strength-mini" id="detail-val-strength-badge">Strength: -</div>
+                        <div class="entropy-mini" id="detail-val-entropy">-</div>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <span class="detail-label">Tags</span>
+                    <div id="detail-val-tags" class="tags-container-pills">-</div>
+                </div>
+
+                <div class="detail-row">
+                    <span class="detail-label">Notes</span>
+                    <div class="detail-val notes-box" id="detail-val-notes">-</div>
+                </div>
+
+                <div class="detail-metadata">
+                    <div>Created: <span id="detail-val-created">-</span></div>
+                    <div>Updated: <span id="detail-val-updated">-</span></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeViewDetailsModal()">Close</button>
+                <button class="btn btn-primary" id="detail-btn-edit" onclick="editCredentialFromDetailView()">Edit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script File -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

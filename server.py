@@ -801,5 +801,6 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 if __name__ == "__main__":
     import uvicorn
-    # Start web server on port 8000
-    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload=True)
+    port = int(os.getenv("PORT", 8000))
+    # Start web server on port
+    uvicorn.run("server:app", host="127.0.0.1", port=port, reload=True)

@@ -1,7 +1,8 @@
 import sqlite3
 import datetime
+import os
 
-DB_FILE = 'vault.db'
+DB_FILE = os.getenv('SECUREVAULT_DB', 'vault.db')
 
 def get_connection():
     """Get a database connection."""
